@@ -1,0 +1,7 @@
+source spans
+| where $l.applicationName == 'tx-manager'
+    && tags.payment_method_type:string == 'CARD'
+| wildfind '128'
+| limit 20
+
+# wildfind '<value>'
