@@ -5,9 +5,9 @@ source spans
     && tags.gm_gateway_id:string == '128'                // ← gateway filter
     && $m.timestamp >= now() - 30d - 4h
 
-# or specify time and add an end time
-# && $m.timestamp >= @'2026-12-17T07:00:00Z' - 30d - 8h
-# && $m.timestamp < @'2026-12-17T07:00:00Z'
+// or specify time and add an end time
+// && $m.timestamp >= @'2026-12-17T07:00:00Z' - 30d - 8h
+// && $m.timestamp < @'2026-12-17T07:00:00Z'
 
 
 | create status_str from tags.status:string
