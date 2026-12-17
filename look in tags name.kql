@@ -4,4 +4,4 @@ source spans
 | wildfind '128'
 | limit 20
 
-# wildfind '<value>'
+// wildfind '<value>'
