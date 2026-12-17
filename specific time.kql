@@ -4,7 +4,9 @@ source spans
 && tags.payment_method_type:string == 'CARD'
 && $m.timestamp >= @'2026-12-17T07:00:00Z' - 30d - 8h
 && $m.timestamp < @'2026-12-17T07:00:00Z'
-#add an end time
+
+// change from now() to @'2026-12-17T07:00:00Z'
+// add an end time
 
 | create status_str from tags.status:string
 #make numbers or strings string
