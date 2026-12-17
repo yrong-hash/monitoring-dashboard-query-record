@@ -1,0 +1,56 @@
+source spans
+| where $l.applicationName == 'tx-manager'
+    && tags.operation:string.in('AUTH','SALE','VERIFY')
+    && tags.payment_method_type:string == 'CARD'
+    && tags.gm_gateway_id:string == '128'                // ← gateway filter
+    && $m.timestamp >= now() - 30d - 4h
+
+# or specify time and add an end time
+# && $m.timestamp >= @'2026-12-17T07:00:00Z' - 30d - 8h
+# && $m.timestamp < @'2026-12-17T07:00:00Z'
+
+
+| create status_str from tags.status:string
+
+| create period from case {
+  $m.timestamp >= now() - 4h -> 'current',
+  $m.timestamp >= now() - 30d - 4h 
+&& $m.timestamp < now() - 30d -> 'month_ago',
+  _ -> null
+}
+| where period != null
+
+| create is_approved from status_str.in('AUTHORIZED','PAID','VERIFIED')
+| create approved_usd from if(is_approved && tags.usd_amount:number != null, tags.usd_amount:number, 0)
+
+| groupby tags.merchant_id:number as merchant_id, tags.country:string as country, period
+agg
+  count() as total_tx,
+  count_if(status_str != 'PENDING') as total_tx_excluding_pending,
+  count_if(is_approved) as approved_tx,
+  sum(approved_usd) as approved_usd
+
+| create cr from if(total_tx_excluding_pending > 0,
+    round(approved_tx * 100.0 / total_tx_excluding_pending, 2), null)
+
+| groupby merchant_id, country
+agg
+  sum(if(period == 'current', total_tx, 0)) as volume_current,
+  sum(if(period == 'month_ago', total_tx, 0)) as volume_month_ago,
+  sum(if(period == 'current', approved_usd, 0)) as usd_approved_current,
+  sum(if(period == 'month_ago', approved_usd, 0)) as usd_approved_month_ago,
+  max(if(period == 'current', cr, null)) as cr_current,
+  max(if(period == 'month_ago', cr, null)) as cr_month_ago
+
+| create volume_variation from if(volume_month_ago > 0,
+    round((volume_current - volume_month_ago) * 100.0 / volume_month_ago, 2), null)
+| create usd_approved_variation from if(usd_approved_month_ago > 0,
+    round((usd_approved_current - usd_approved_month_ago) * 100.0 / usd_approved_month_ago, 2), null)
+| create cr_variation from if(cr_month_ago > 0,
+    round((cr_current - cr_month_ago) * 100.0 / cr_month_ago, 2), null)
+
+| choose merchant_id, country,
+    volume_month_ago, volume_current, volume_variation,
+    cr_month_ago, cr_current, cr_variation,
+    usd_approved_month_ago, usd_approved_current, usd_approved_variation
+| orderby volume_current desc
